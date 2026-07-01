@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>生日快乐</title>
+<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  background: linear-gradient(135deg, #fce4ec 0%, #f8bbd0 50%, #f48fb1 100%);
+  min-height: 100vh;
+  overflow-x: hidden;
+  user-select: none;
+}
+#app { min-height: 100vh; }
+
+.game-container {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  min-height: 100vh; padding: 20px; transition: opacity 0.8s;
+}
+.game-container.hidden { opacity: 0; pointer-events: none; }
+
+.step-title {
+  font-size: 28px; color: #c2185b; margin-bottom: 20px;
+  text-shadow: 1px 1px 2px rgba(0,0,0,0.1);
+  animation: fadeInDown 0.6s ease;
+}
+@keyframes fadeInDown {
+  from { opacity: 0; transform: translateY(-20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.progress-bar {
+  width: 300px; height: 12px; background: rgba(255,255,255,0.5);
+  border-radius: 6px; margin-bottom: 30px; overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+}
+.progress-fill {
+  height: 100%; background: linear-gradient(90deg, #e91e63, #ff5722);
+  border-radius: 6px; transition: width 0.5s ease;
+}
+
+/* ========== 蛋糕 ========== */
+.cake-scene {
+  width: 360px; height: 300px; margin: 10px auto;
+  display: flex; align-items: center; justify-content: center;
+  cursor: grab; perspective: 800px;
+}
+.cake-scene:active { cursor: grabbing; }
+
+.cake-wrapper {
+  position: relative; width: 300px; height: 250px;
+  transform-style: preserve-3d;
+}
+.cake-rotator {
+  position: absolute; width: 100%; height: 100%;
+  transform-style: preserve-3d; transition: transform 0.05s linear;
+}
+
+/* 盘子 */
+.plate {
+  position: absolute; bottom: 0; left: 50%; transform: translateX(-50%);
+  width: 270px; height: 26px;
+  background: linear-gradient(180deg, #e8e8e8, #c0c0c0);
+  border-radius: 50%; box-shadow: 0 6px 20px rgba(0,0,0,0.15);
+}
+.plate::after {
+  content: ''; position: absolute; top: 3px; left: 12%;
+  width: 76%; height: 55%;
+  background: linear-gradient(180deg, #f8f8f8, #e8e8e8);
+  border-radius: 50%;
+}
+
+/* 蛋糕主体 */
+.cake-body {
+  position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%);
+  width: 210px; height: 100px; overflow: visible;
+}
+
+/* 蛋糕侧面 */
+.cake-side {
+  position: absolute; bottom: 0; left: 0;
+  width: 100%; height: 100%;
+  border-radius: 6px 6px 105px 105px / 6px 6px 35px 35px;
+  overflow: hidden;
+}
+.cake-side::after {
+  content: ''; position: absolute; bottom: 0; left: 0;
+  width: 100%; height: 25%;
+  background: linear-gradient(180deg, transparent, rgba(0,0,0,0.06));
+}
+
+/* 蛋糕顶面 */
+.cake-top {
+  position: absolute; top: -14px; left: -2px;
+  width: calc(100% + 4px); height: 30px;
+  border-radius: 50%; z-index: 1;
+}
+
+/* 奶油顶层 - 铺满蛋糕顶部 */
+.cream-top {
+  position: absolute; top: -16px; left: -4px;
+  width: calc(100% + 8px); height: 34px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, #ffffff 0%, #f8f8f8 60%, #f0f0f0 100%);
+  z-index: 2;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+}
+
+/* 奶油滴落 - 均匀圆润 */
+.cream-drip {
+  position: absolute; top: 10px;
+  background: linear-gradient(180deg, #ffffff 0%, #f5f5f5 100%);
+  border-radius: 0 0 12px 12px;
+  z-index: 3;
+}
+
+/* 奶油花 - 整齐排列在蛋糕顶部 */
+.cream-puff {
+  position: absolute; z-index: 4;
+}
+.cream-puff-shape {
+  width: 32px; height: 20px;
+  background: radial-gradient(ellipse at center bottom, #ffffff 50%, #f0f0f0 100%);
+  border-radius: 50% 50% 40% 40%;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.06);
+  position: relative;
+}
+.cream-puff-shape::before {
+  content: ''; position: absolute; top: -7px; left: 50%; transform: translateX(-50%);
+  width: 18px; height: 14px;
+  background: radial-gradient(ellipse at center, #ffffff, #f5f5f5);
+  border-radius: 50%;
+}
+.cream-puff-shape::after {
+  content: ''; position: absolute; top: -12px; left: 50%; transform: translateX(-50%);
+  width: 10px; height: 10px;
+  background: radial-gradient(ellipse at center, #ffffff, #fafafa);
+  border-radius: 50%;
+}
+
+/* 樱桃 - 放在奶油花上 */
+.cherry-on-cake {
+  position: absolute; z-index: 5;
+}
+.cherry-ball {
+  width: 18px; height: 18px;
+  background: radial-gradient(circle at 35% 30%, #ff6659, #e53935, #b71c1c);
+  border-radius: 50%;
+  position: relative;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.15);
+}
+.cherry-ball::before {
+  content: ''; position: absolute; top: 3px; left: 5px;
+  width: 5px; height: 4px; background: rgba(255,255,255,0.5);
+  border-radius: 50%;
+}
+.cherry-stem {
+  position: absolute; top: -12px; left: 50%; transform: translateX(-20%);
+  width: 2px; height: 14px; background: #388e3c; border-radius: 1px;
+}
+
+/* 装饰emoji - 放在奶油花上 */
+.deco-on-puff {
+  position: absolute; z-index: 5; font-size: 22px;
+  animation: gentleBounce 2s ease-in-out infinite alternate;
+}
+@keyframes gentleBounce {
+  from { transform: translateY(0); }
+  to { transform: translateY(-3px); }
+}
+
+/* 蜡烛 */
+.cake-candle-wrap {
+  position: absolute; z-index: 6;
+}
+.cake-candle {
+  width: 14px; height: 55px;
+  border-radius: 5px 5px 2px 2px;
+  position: relative; overflow: hidden;
+}
+.cake-candle-stripes {
+  position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  background: repeating-linear-gradient(
+    180deg, #e53935 0px, #e53935 8px, #1565c0 8px, #1565c0 16px
+  );
+  border-radius: 5px 5px 2px 2px;
+}
+.candle-flame {
+  position: absolute; top: -24px; left: 50%; transform: translateX(-50%);
+  width: 16px; height: 24px;
+  background: radial-gradient(ellipse at bottom, #ffeb3b 0%, #ff9800 50%, #ff5722 100%);
+  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+  animation: flicker 0.25s ease-in-out infinite alternate;
+  box-shadow: 0 0 12px rgba(255,152,0,0.5), 0 0 24px rgba(255,87,34,0.3);
+}
+@keyframes flicker {
+  from { transform: translateX(-50%) scale(1) rotate(-3deg); }
+  to { transform: translateX(-50%) scale(1.12) rotate(3deg); }
+}
+
+.rotate-hint {
+  font-size: 13px; color: #c2185b; opacity: 0.7;
+  margin-top: 5px; text-align: center;
+}
+
+/* ========== 操作区域 ========== */
+.action-area { margin-top: 20px; text-align: center; }
+
+.btn {
+  padding: 14px 40px; font-size: 18px; border: none; border-radius: 30px;
+  cursor: pointer; background: linear-gradient(135deg, #e91e63, #c2185b);
+  color: white; box-shadow: 0 4px 15px rgba(233,30,99,0.4);
+  transition: all 0.3s; margin: 8px;
+}
+.btn:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(233,30,99,0.5); }
+.btn:active { transform: translateY(0); }
+.btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+
+.ingredients {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 15px; margin: 15px 0;
+}
+.ingredient {
+  width: 80px; height: 80px; border-radius: 20px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  cursor: pointer; background: rgba(255,255,255,0.85);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.1); transition: all 0.3s;
+  font-size: 14px; color: #555;
+}
+.ingredient:hover { transform: scale(1.1); box-shadow: 0 6px 20px rgba(0,0,0,0.15); }
+.ingredient.selected { background: linear-gradient(135deg, #fce4ec, #f8bbd0); border: 2px solid #e91e63; }
+.ingredient .emoji { font-size: 32px; margin-bottom: 4px; }
+
+.mixing-anim { font-size: 64px; animation: mixSpin 0.6s linear infinite; }
+@keyframes mixSpin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+.bake-progress {
+  width: 250px; height: 22px; background: rgba(255,255,255,0.5);
+  border-radius: 11px; margin: 15px auto; overflow: hidden;
+  box-shadow: inset 0 2px 4px rgba(0,0,0,0.1);
+}
+.bake-fill {
+  height: 100%; width: 0%;
+  background: linear-gradient(90deg, #ff9800, #f44336);
+  border-radius: 11px; transition: width 0.1s linear;
+}
+.bake-label { font-size: 16px; color: #c2185b; margin-top: 8px; }
+
+.toppings {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin: 15px 0;
+}
+.topping {
+  width: 60px; height: 60px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 28px; cursor: pointer; background: rgba(255,255,255,0.85);
+  box-shadow: 0 3px 10px rgba(0,0,0,0.1); transition: all 0.3s;
+}
+.topping:hover { transform: scale(1.15); }
+.topping.added { background: #e8f5e9; border: 2px solid #4caf50; }
+
+.candles-area { display: flex; gap: 15px; justify-content: center; margin: 15px 0; }
+.candle-btn {
+  font-size: 40px; cursor: pointer; transition: all 0.3s; opacity: 0.4;
+}
+.candle-btn.lit { opacity: 1; animation: candlePop 0.5s ease; }
+@keyframes candlePop {
+  0% { transform: scale(1); } 50% { transform: scale(1.3); } 100% { transform: scale(1); }
+}
+
+.hint-text { color: #999; font-size: 14px; margin-top: 10px; }
+.hint-text.pink { color: #c2185b; font-size: 16px; margin-top: 15px; }
+
+/* ========== 弹窗覆盖层 ========== */
+.overlay {
+  position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,0.35);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 1000;
+  animation: fadeIn 0.4s ease;
+}
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+/* ========== 信封 ========== */
+.envelope {
+  position: relative; width: 300px; height: 200px;
+  background: #f5e6b8;
+  border-radius: 8px;
+  box-shadow: 0 8px 30px rgba(0,0,0,0.2);
+  transition: transform 0.3s;
+  cursor: pointer;
+}
+.envelope:hover { transform: scale(1.05); }
+
+/* 信封翻盖 */
+.envelope-flap {
+  position: absolute; top: 0; left: 0;
+  width: 0; height: 0;
+  border-left: 160px solid transparent;
+  border-right: 160px solid transparent;
+  border-top: 110px solid #e8d5a0;
+  transform-origin: top center;
+  transition: transform 0.6s ease;
+  z-index: 2;
+}
+.envelope.open .envelope-flap {
+  transform: rotateX(180deg);
+}
+
+/* 信封正面折痕 */
+.envelope-front {
+  position: absolute; bottom: 0; left: 0;
+  width: 0; height: 0;
+  border-left: 160px solid #f0ddb0;
+  border-right: 160px solid #f0ddb0;
+  border-bottom: 110px solid #f0ddb0;
+  z-index: 3;
+}
+.envelope-front::before {
+  content: '';
+  position: absolute; bottom: 0; left: -160px;
+  width: 0; height: 0;
+  border-left: 160px solid transparent;
+  border-right: 160px solid transparent;
+  border-bottom: 110px solid #edd9a8;
+}
+
+/* 信封上的文字 */
+.envelope-text {
+  position: absolute; top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 28px; color: #8d6e63;
+  font-family: 'Georgia', serif;
+  z-index: 4;
+  text-align: center;
+  line-height: 1.4;
+  transition: opacity 0.3s;
+}
+.envelope.open .envelope-text { opacity: 0; }
+
+.envelope-hint {
+  text-align: center; color: #c2185b; font-size: 16px;
+  margin-top: 30px; opacity: 0.7;
+  animation: pulse 2s ease-in-out infinite;
+}
+@keyframes pulse {
+  0%, 100% { opacity: 0.5; }
+  50% { opacity: 1; }
+}
+
+/* ========== 信件卡片 ========== */
+.letter-card {
+  max-width: 480px; width: 90%; background: #fffef9;
+  border-radius: 16px; padding: 28px 24px; box-shadow: 0 12px 40px rgba(0,0,0,0.2);
+  position: relative; overflow: hidden;
+  max-height: 75vh; overflow-y: auto;
+  animation: popIn 0.5s ease;
+}
+@keyframes popIn {
+  from { transform: scale(0.85); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+.letter-card::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 5px;
+  background: linear-gradient(90deg, #e91e63, #ff9800, #4caf50, #2196f3, #9c27b0);
+}
+.letter-greeting { font-size: 20px; color: #c2185b; margin-bottom: 18px; font-weight: bold; }
+.letter-body { font-size: 15px; line-height: 1.8; color: #555; text-align: justify; }
+.letter-body p {
+  margin-bottom: 12px; opacity: 0; animation: letterReveal 0.6s ease forwards;
+}
+.letter-body p:nth-child(1) { animation-delay: 0.3s; }
+.letter-body p:nth-child(2) { animation-delay: 1s; }
+.letter-body p:nth-child(3) { animation-delay: 1.8s; }
+.letter-body p:nth-child(4) { animation-delay: 2.6s; }
+@keyframes letterReveal {
+  from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); }
+}
+.letter-closing {
+  text-align: right; font-size: 17px; color: #e91e63; margin-top: 18px; font-weight: bold;
+  opacity: 0; animation: letterReveal 0.6s ease 3.2s forwards;
+}
+
+.petal {
+  position: fixed; width: 15px; height: 15px; background: #f48fb1;
+  border-radius: 50% 0 50% 50%; opacity: 0.7; pointer-events: none;
+  animation: petalFall linear forwards; z-index: 999;
+}
+@keyframes petalFall {
+  0% { transform: translateY(-20px) rotate(0deg); opacity: 0.7; }
+  100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+}
+.firework {
+  position: fixed; border-radius: 50%; pointer-events: none;
+  animation: fireworkBurst 1s ease-out forwards;
+}
+@keyframes fireworkBurst {
+  0% { transform: scale(1); opacity: 1; } 100% { transform: scale(0); opacity: 0; }
+}
+
+@media (max-width: 480px) {
+  .step-title { font-size: 22px; }
+  .cake-scene { width: 300px; height: 260px; }
+  .cake-wrapper { width: 260px; height: 220px; }
+  .cake-body { width: 180px; height: 85px; }
+  .plate { width: 230px; }
+  .letter-card { padding: 30px 20px; }
+  .btn { padding: 12px 30px; font-size: 16px; }
+}
+</style>
+</head>
+<body>
+
+<div id="app">
+  <div class="game-container" :class="{ hidden: letterVisible }">
+    <div class="progress-bar"><div class="progress-fill" :style="{ width: progress + '%' }"></div></div>
+    <div class="step-title" :key="step">{{ stepTitles[step] }}</div>
+
+    <div class="cake-scene" @mousedown="onDragStart" @touchstart.prevent="onTouchStart">
+      <div class="cake-wrapper">
+        <div class="cake-rotator" :style="cakeTransform">
+          <div class="plate" v-if="showCake"></div>
+
+          <div class="cake-body" v-if="showCake">
+            <div class="cake-side" :style="{ background: cakeGradient }"></div>
+            <div class="cake-top" :style="{ background: cakeTopGradient }"></div>
+
+            <!-- 奶油顶层 -->
+            <div class="cream-top" v-if="baked"></div>
+
+            <!-- 奶油滴落（均匀分布） -->
+            <div v-for="(drip, i) in creamDrips" :key="'drip'+i" class="cream-drip"
+                 :style="{ left: drip.x + 'px', height: drip.h + 'px', width: drip.w + 'px' }"></div>
+
+            <!-- 奶油花（整齐排列） -->
+            <div v-for="(puff, i) in creamPuffs" :key="'puff'+i" class="cream-puff"
+                 :style="{ left: puff.x + 'px', top: '-24px' }">
+              <div class="cream-puff-shape"></div>
+            </div>
+
+            <!-- 樱桃（放在奶油花上） -->
+            <div v-for="(cherry, i) in cherries" :key="'cherry'+i" class="cherry-on-cake"
+                 :style="{ left: cherry.x + 'px', top: '-42px' }">
+              <div class="cherry-stem"></div>
+              <div class="cherry-ball"></div>
+            </div>
+
+            <!-- 装饰（放在奶油花上） -->
+            <div v-for="(deco, i) in decos" :key="'deco'+i" class="deco-on-puff"
+                 :style="{ left: deco.x + 'px', top: '-44px', animationDelay: deco.delay + 's' }">
+              {{ deco.emoji }}
+            </div>
+
+            <!-- 蜡烛 -->
+            <div v-if="hasCandle" class="cake-candle-wrap" :style="{ left: '98px', top: '-72px' }">
+              <div class="cake-candle">
+                <div class="cake-candle-stripes"></div>
+              </div>
+              <div v-if="candleLit" class="candle-flame"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="rotate-hint">拖拽蛋糕可以旋转查看</div>
+
+    <div class="action-area">
+      <template v-if="step === 0">
+        <div class="ingredients">
+          <div v-for="f in flavors" :key="f.name" class="ingredient"
+               :class="{ selected: selectedFlavor === f }" @click="selectFlavor(f)">
+            <span class="emoji">{{ f.emoji }}</span>{{ f.name }}
+          </div>
+        </div>
+        <button class="btn" @click="nextStep" :disabled="!selectedFlavor">下一步</button>
+      </template>
+
+      <template v-if="step === 1">
+        <div class="ingredients">
+          <div v-for="item in ingredients" :key="item.name" class="ingredient"
+               :class="{ selected: selectedIngredients.includes(item) }" @click="toggleIngredient(item)">
+            <span class="emoji">{{ item.emoji }}</span>{{ item.name }}
+          </div>
+        </div>
+        <button class="btn" @click="nextStep" :disabled="selectedIngredients.length < 3">加好了，下一步</button>
+        <p class="hint-text">（至少选择3种材料）</p>
+      </template>
+
+      <template v-if="step === 2">
+        <div class="mixing-anim" v-if="mixing">{{ mixIcons[mixCount % 4] }}</div>
+        <div style="font-size:64px" v-else-if="mixDone">&#x2705;</div>
+        <div style="font-size:64px" v-else>&#x1F963;</div>
+        <button class="btn" @click="startMix" :disabled="mixing || mixDone">
+          {{ mixing ? '搅拌中...' : mixDone ? '搅拌完成！' : '开始搅拌' }}
+        </button>
+        <button v-if="mixDone" class="btn" @click="nextStep">下一步</button>
+      </template>
+
+      <template v-if="step === 3">
+        <div style="font-size:80px"></div>
+        <div class="bake-progress"><div class="bake-fill" :style="{ width: bakeProgress + '%' }"></div></div>
+        <p class="bake-label">{{ bakeProgress < 100 ? '烘焙中... ' + bakeProgress + '%' : '烘焙完成！' }}</p>
+        <button class="btn" @click="startBake" :disabled="baking || bakeProgress >= 100">
+          {{ baking ? '烘焙中...' : bakeProgress >= 100 ? '烘焙完成！' : '开始烘焙' }}
+        </button>
+        <button v-if="bakeProgress >= 100" class="btn" @click="nextStep">下一步</button>
+      </template>
+
+      <template v-if="step === 4">
+        <div class="toppings">
+          <div v-for="t in toppingOptions" :key="t" class="topping"
+               :class="{ added: addedToppings.includes(t) }" @click="addTopping(t)">
+            {{ t }}
+          </div>
+        </div>
+        <button class="btn" @click="nextStep" :disabled="addedToppings.length < 2">装饰完成，下一步</button>
+        <p class="hint-text">（至少选择2个装饰，放在奶油花上）</p>
+      </template>
+
+      <template v-if="step === 5">
+        <div class="candles-area">
+          <div v-for="i in 5" :key="i" class="candle-btn"
+               :class="{ lit: litCount >= i }" @click="lightCandle(i)">
+            {{ litCount >= i ? '&#x1F525;' : '&#x1F56F;&#xFE0F;' }}
+          </div>
+        </div>
+        <p class="hint-text pink">点击蜡烛逐个点燃</p>
+        <button v-if="litCount >= 5" class="btn" @click="openLetter">打开生日信</button>
+      </template>
+    </div>
+  </div>
+
+  <!-- 信封弹窗（覆盖在蛋糕画面上） -->
+  <div class="overlay" v-if="showEnvelope" @click.self="showEnvelope = false">
+    <div @click="openEnvelope">
+      <div class="envelope" :class="{ open: envelopeOpened }">
+        <div class="envelope-flap"></div>
+        <div class="envelope-front"></div>
+        <div class="envelope-text">tiny<br>type</div>
+      </div>
+      <p class="envelope-hint" v-if="!envelopeOpened">点击打开信封</p>
+    </div>
+  </div>
+
+  <!-- 信件弹窗（覆盖在蛋糕画面上） -->
+  <div class="overlay" v-if="letterVisible" @click.self="letterVisible = false">
+    <div class="letter-card">
+      <div class="letter-greeting">展信安。</div>
+      <div class="letter-body">
+        <p>今天是专属于你的生日，提笔写下这些话，想把藏在日常里的祝福好好说给你听。</p>
+        <p>和你相处的日子总是轻松又舒服，你的温柔、细心，还有偶尔藏起来的小倔强，都特别珍贵。不管是开心时分享喜悦，还是低落时彼此陪伴，有你在身边，平凡的日子都多了很多暖意。</p>
+        <p>新的一岁，不祝你万事完美，只愿你平安顺遂，永远保有热爱生活的底气。想要的都慢慢奔赴，遇见的全是温柔；不用勉强自己迎合任何人，大胆做自在、耀眼的钟秀秀。</p>
+        <p>愿三餐温暖，四季无忧，岁岁年年，喜乐常伴。</p>
+      </div>
+      <div class="letter-closing">生日快乐！</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const { createApp, ref, computed } = Vue;
+
+createApp({
+  setup() {
+    const step = ref(0);
+    const stepTitles = [
+      '第一步：选择蛋糕口味', '第二步：加入材料', '第三步：搅拌面糊',
+      '第四步：放入烤箱烘焙', '第五步：装饰蛋糕', '第六步：点燃蜡烛'
+    ];
+    const progress = computed(() => (step.value / 6) * 100);
+
+    const flavors = [
+      { name: '巧克力', color: '#8d6e63', topColor: '#a1887f', emoji: '\u{1F36B}' },
+      { name: '草莓', color: '#f48fb1', topColor: '#f8bbd0', emoji: '\u{1F353}' },
+      { name: '香草', color: '#fff9c4', topColor: '#fffde7', emoji: '\u{1F366}' },
+      { name: '抹茶', color: '#a5d6a7', topColor: '#c8e6c9', emoji: '\u{1F375}' },
+    ];
+    const selectedFlavor = ref(null);
+
+    const ingredients = [
+      { name: '鸡蛋', emoji: '\u{1F95A}' }, { name: '牛奶', emoji: '\u{1F95B}' },
+      { name: '面粉', emoji: '\u{1F33E}' }, { name: '糖', emoji: '\u{1F36C}' },
+      { name: '黄油', emoji: '\u{1F9C8}' }, { name: '奶油', emoji: '\u{1F366}' },
+    ];
+    const selectedIngredients = ref([]);
+
+    const mixing = ref(false);
+    const mixDone = ref(false);
+    const mixCount = ref(0);
+    const mixIcons = ['\u{1F963}', '\u{1F300}', '\u{1F944}', ''];
+
+    const baking = ref(false);
+    const bakeProgress = ref(0);
+    const baked = ref(false);
+
+    const toppingOptions = ['\u{1F353}', '\u{1F352}', '\u{1FAD0}', '\u{1F347}', '\u{1F338}', '\u{2B50}', '\u{1F496}', '\u{1F380}'];
+    const addedToppings = ref([]);
+
+    const litCount = ref(0);
+    const hasCandle = ref(false);
+    const candleLit = ref(false);
+
+    const showEnvelope = ref(false);
+    const envelopeOpened = ref(false);
+    const letterVisible = ref(false);
+
+    const showCake = computed(() => selectedFlavor.value !== null);
+
+    const cakeGradient = computed(() => {
+      if (!selectedFlavor.value) return '';
+      const c = selectedFlavor.value.color;
+      return 'linear-gradient(180deg, ' + c + ', ' + darken(c, 25) + ')';
+    });
+    const cakeTopGradient = computed(() => {
+      if (!selectedFlavor.value) return '';
+      const tc = selectedFlavor.value.topColor;
+      const c = selectedFlavor.value.color;
+      return 'radial-gradient(ellipse at center, ' + tc + ', ' + c + ')';
+    });
+
+    const creamDrips = ref([]);
+    const creamPuffs = ref([]);
+    const cherries = ref([]);
+    const decos = ref([]);
+
+    function darken(hex, amt) {
+      let r = Math.max(0, Math.min(255, parseInt(hex.slice(1,3),16) - amt));
+      let g = Math.max(0, Math.min(255, parseInt(hex.slice(3,5),16) - amt));
+      let b = Math.max(0, Math.min(255, parseInt(hex.slice(5,7),16) - amt));
+      return '#' + [r,g,b].map(c => c.toString(16).padStart(2,'0')).join('');
+    }
+
+    // 拖拽旋转
+    let rotY = 0, rotX = 12, isDragging = false, lastX = 0, lastY = 0;
+    const cakeTransform = computed(() => 'rotateX(' + rotX + 'deg) rotateY(' + rotY + 'deg)');
+
+    function onDragStart(e) { isDragging = true; lastX = e.clientX; lastY = e.clientY; }
+    function onTouchStart(e) { isDragging = true; lastX = e.touches[0].clientX; lastY = e.touches[0].clientY; }
+
+    window.addEventListener('mousemove', e => {
+      if (!isDragging) return;
+      rotY += (e.clientX - lastX) * 0.8;
+      rotX = Math.max(-5, Math.min(30, rotX - (e.clientY - lastY) * 0.5));
+      lastX = e.clientX; lastY = e.clientY;
+    });
+    window.addEventListener('touchmove', e => {
+      if (!isDragging) return;
+      rotY += (e.touches[0].clientX - lastX) * 0.8;
+      rotX = Math.max(-5, Math.min(30, rotX - (e.touches[0].clientY - lastY) * 0.5));
+      lastX = e.touches[0].clientX; lastY = e.touches[0].clientY;
+    }, { passive: true });
+    window.addEventListener('mouseup', () => isDragging = false);
+    window.addEventListener('touchend', () => isDragging = false);
+
+    function selectFlavor(f) { selectedFlavor.value = f; }
+    function toggleIngredient(item) {
+      const idx = selectedIngredients.value.indexOf(item);
+      if (idx >= 0) selectedIngredients.value.splice(idx, 1);
+      else selectedIngredients.value.push(item);
+    }
+
+    function startMix() {
+      mixing.value = true;
+      let count = 0;
+      const timer = setInterval(() => {
+        count++;
+        mixCount.value = count;
+        if (count >= 12) {
+          clearInterval(timer);
+          mixing.value = false;
+          mixDone.value = true;
+        }
+      }, 250);
+    }
+
+    function startBake() {
+      baking.value = true;
+      const timer = setInterval(() => {
+        bakeProgress.value += 2;
+        if (bakeProgress.value >= 100) {
+          clearInterval(timer);
+          baking.value = false;
+          baked.value = true;
+          generateCream();
+        }
+      }, 80);
+    }
+
+    // 生成奶油：滴落 + 奶油花 + 樱桃，整齐排列
+    function generateCream() {
+      // 奶油滴落 - 10个均匀分布
+      creamDrips.value = [];
+      for (let i = 0; i < 10; i++) {
+        creamDrips.value.push({
+          x: 6 + i * 20,
+          h: 25 + Math.random() * 20,
+          w: 16
+        });
+      }
+
+      // 奶油花 - 6个均匀分布在蛋糕顶部
+      creamPuffs.value = [];
+      const puffPositions = [12, 44, 76, 108, 140, 172];
+      puffPositions.forEach(x => {
+        creamPuffs.value.push({ x: x });
+      });
+
+      // 樱桃 - 5个放在奶油花上（间隔一个）
+      cherries.value = [];
+      const cherryPositions = [20, 60, 100, 140, 180];
+      cherryPositions.forEach(x => {
+        cherries.value.push({ x: x });
+      });
+    }
+
+    function addTopping(t) {
+      if (addedToppings.value.includes(t)) return;
+      addedToppings.value.push(t);
+      const idx = addedToppings.value.length;
+      // 装饰放在奶油花之间的空隙，整齐排列
+      const positions = [28, 60, 92, 124, 156, 188, 12, 172];
+      const x = positions[(idx - 1) % positions.length];
+      decos.value.push({
+        emoji: t, x: x, y: 0,
+        delay: idx * 0.2
+      });
+    }
+
+    function lightCandle(n) {
+      if (litCount.value >= n) return;
+      litCount.value = n;
+      if (n >= 5) {
+        hasCandle.value = true;
+        setTimeout(() => { candleLit.value = true; }, 300);
+      }
+    }
+
+    function nextStep() { step.value++; }
+
+    function openLetter() {
+      showEnvelope.value = true;
+      createFireworks();
+    }
+
+    function openEnvelope() {
+      if (envelopeOpened.value) return;
+      envelopeOpened.value = true;
+      setTimeout(() => {
+        showEnvelope.value = false;
+        letterVisible.value = true;
+        createPetals();
+      }, 600);
+    }
+
+    function createFireworks() {
+      const colors = ['#e91e63','#ff9800','#4caf50','#2196f3','#9c27b0','#ffeb3b'];
+      for (let i = 0; i < 60; i++) {
+        setTimeout(() => {
+          const fw = document.createElement('div');
+          fw.className = 'firework';
+          fw.style.left = Math.random() * 100 + 'vw';
+          fw.style.top = Math.random() * 100 + 'vh';
+          fw.style.background = colors[Math.floor(Math.random() * colors.length)];
+          const size = 4 + Math.random() * 10;
+          fw.style.width = size + 'px';
+          fw.style.height = size + 'px';
+          document.body.appendChild(fw);
+          setTimeout(() => fw.remove(), 1000);
+        }, i * 40);
+      }
+    }
+
+    function createPetals() {
+      setInterval(() => {
+        const petal = document.createElement('div');
+        petal.className = 'petal';
+        petal.style.left = Math.random() * 100 + 'vw';
+        petal.style.animationDuration = (3 + Math.random() * 4) + 's';
+        petal.style.background = ['#f48fb1','#f8bbd0','#fce4ec','#e91e63'][Math.floor(Math.random()*4)];
+        document.body.appendChild(petal);
+        setTimeout(() => petal.remove(), 7000);
+      }, 400);
+    }
+
+    return {
+      step, stepTitles, progress,
+      flavors, selectedFlavor, selectFlavor,
+      ingredients, selectedIngredients, toggleIngredient,
+      mixing, mixDone, mixCount, mixIcons, startMix,
+      baking, bakeProgress, baked, startBake,
+      toppingOptions, addedToppings, addTopping,
+      litCount, hasCandle, candleLit, lightCandle,
+      showEnvelope, envelopeOpened, openEnvelope,
+      letterVisible, openLetter,
+      showCake, cakeGradient, cakeTopGradient,
+      creamDrips, creamPuffs, cherries, decos,
+      cakeTransform, onDragStart, onTouchStart,
+      nextStep,
+    };
+  }
+}).mount('#app');
+</script>
+</body>
+</html>
